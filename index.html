@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hazine Avı</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Courier New',monospace;}
+
+/* KAMERA */
+#vid{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:1;}
+
+/* BAŞLANGIÇ */
+#s-start{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#0a1628,#0d2137);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+.logo{font-size:64px;margin-bottom:10px;animation:bob 3s ease-in-out infinite;}
+.ttl{font-size:32px;font-weight:900;color:#ffe44d;letter-spacing:4px;text-shadow:0 0 24px #ffe44d99;margin-bottom:4px;}
+.sub{font-size:11px;color:#4a8fa8;letter-spacing:3px;margin-bottom:32px;}
+.card{background:rgba(0,0,0,0.45);border:1px solid #1e4060;border-radius:14px;padding:18px;width:100%;max-width:340px;margin-bottom:28px;}
+.card b{display:block;font-size:10px;color:#ffe44d;letter-spacing:2px;margin-bottom:8px;}
+.card p{font-size:13px;color:#7ab8d4;line-height:1.7;}
+#startBtn{width:100%;max-width:300px;padding:18px;background:linear-gradient(135deg,#ffe44d,#ffb300);color:#1a1000;border:none;border-radius:14px;font-size:18px;font-weight:900;cursor:pointer;font-family:'Courier New',monospace;box-shadow:0 4px 24px #ffe44d55;letter-spacing:1px;}
+#startBtn:active{transform:scale(.96);}
+
+/* OYUN UI — kamera üstünde */
+#ui{position:fixed;top:0;left:0;right:0;z-index:10;display:none;}
+
+/* Üst bar: mesafe */
+#dist-bar{padding:14px 18px 10px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,0.75) 0%,transparent 100%);}
+#dist-txt{font-size:22px;font-weight:900;color:#ffe44d;text-shadow:0 0 12px #ffe44d88;letter-spacing:1px;}
+#zone-txt{font-size:11px;color:#7ab8d4;text-align:right;}
+#hp-txt{font-size:12px;color:#ff6b81;}
+
+/* Alt bar: harfler */
+#bot-bar{position:fixed;bottom:0;left:0;right:0;z-index:10;padding:10px 12px 20px;background:linear-gradient(0deg,rgba(0,0,0,0.85) 0%,transparent 100%);display:none;}
+#letter-row{display:flex;gap:5px;justify-content:center;margin-bottom:4px;}
+.ls{width:30px;height:30px;border:2px solid #1e4060;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:'Courier New',monospace;color:#2a4060;}
+.ls.got{border-color:#ffe44d;background:rgba(255,228,77,0.15);color:#ffe44d;box-shadow:0 0 8px #ffe44d44;}
+#prog-txt{font-size:10px;color:#4a8fa8;text-align:center;letter-spacing:1px;}
+
+/* AR KUTU — kamera üstünde yerde durur */
+#ar-chest{position:fixed;z-index:9;display:none;flex-direction:column;align-items:center;cursor:pointer;transform:translate(-50%, -50%);transition:left .8s ease, top .8s ease;}
+#ar-chest-emoji{font-size:72px;filter:drop-shadow(0 4px 16px rgba(255,228,77,0.6));animation:chestbob 1.5s ease-in-out infinite;}
+#ar-chest-label{font-size:13px;font-weight:700;color:#ffe44d;background:rgba(0,0,0,0.7);border:1px solid #ffe44d44;border-radius:20px;padding:4px 14px;margin-top:4px;white-space:nowrap;}
+
+/* Düşen harf animasyonu */
+.falling-letter{position:fixed;z-index:30;font-size:52px;font-weight:900;color:#ffe44d;font-family:'Courier New',monospace;text-shadow:0 0 20px #ffe44daa;pointer-events:none;animation:fallDown 1.4s cubic-bezier(.22,1,.36,1) forwards;}
+@keyframes fallDown{
+  0%{transform:translateY(-60px) scale(0.3);opacity:0;}
+  40%{transform:translateY(0) scale(1.2);opacity:1;}
+  70%{transform:translateY(0) scale(1);opacity:1;}
+  100%{transform:translateY(120px) scale(0.8);opacity:0;}
+}
+
+/* SANDIK POPUP */
+#pop-chest{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.88);display:none;align-items:center;justify-content:center;}
+.pcard{background:linear-gradient(160deg,#091520,#0d2137);border:2px solid #ffe44d;border-radius:18px;padding:30px 22px;text-align:center;width:88%;max-width:320px;animation:popin .35s cubic-bezier(.34,1.56,.64,1);}
+.pcard-icon{font-size:56px;margin-bottom:8px;}
+.pcard-ttl{font-size:18px;font-weight:700;color:#ffe44d;margin-bottom:4px;}
+.pcard-letter{font-size:80px;font-weight:900;color:#fff;font-family:'Courier New',monospace;margin:10px 0;text-shadow:0 0 30px #ffe44daa;}
+.pcard-hint{font-size:12px;color:#7ab8d4;margin-bottom:6px;line-height:1.5;}
+.pcard-cnt{font-size:11px;color:#4a8fa8;margin-bottom:18px;}
+.pbtn{width:100%;padding:15px;background:linear-gradient(135deg,#ffe44d,#ffb300);color:#1a1000;border:none;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;font-family:'Courier New',monospace;}
+.pbtn:active{transform:scale(.96);}
+
+/* SAVAŞ */
+#pop-battle{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,0.9);display:none;align-items:center;justify-content:center;}
+.bcard{background:linear-gradient(160deg,#120820,#1a0a30);border:2px solid #9955ff;border-radius:18px;padding:24px;text-align:center;width:88%;max-width:320px;}
+#b-emo{font-size:72px;animation:bob 1.5s ease-in-out infinite;margin-bottom:8px;}
+#b-nm{font-size:16px;font-weight:700;color:#cc88ff;margin-bottom:10px;}
+.bhpw{height:14px;background:#1a0a30;border:1px solid #4a2080;border-radius:7px;overflow:hidden;margin-bottom:8px;}
+#b-hp{height:100%;background:linear-gradient(90deg,#9955ff,#dd88ff);border-radius:7px;transition:width .4s;}
+#b-inf{font-size:11px;color:#9966cc;margin-bottom:8px;}
+#b-log{font-size:12px;color:#cc88ff;min-height:38px;margin-bottom:14px;padding:8px;background:rgba(0,0,0,0.3);border-radius:8px;line-height:1.5;}
+.bbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.batk{background:linear-gradient(135deg,#9955ff,#cc44ff);color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Courier New',monospace;}
+.brun{background:rgba(255,255,255,0.07);color:#9966cc;border:1px solid #4a2080;border-radius:10px;padding:14px;font-size:15px;cursor:pointer;font-family:'Courier New',monospace;}
+.batk:active,.brun:active{transform:scale(.94);}
+
+/* ŞİFRE */
+#s-cipher{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#080c14,#0a1628);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+.cbox{background:rgba(0,0,0,0.5);border:1px solid #1e4060;border-radius:12px;padding:16px;width:100%;max-width:320px;margin-bottom:16px;text-align:center;}
+.ccode{font-size:22px;letter-spacing:5px;color:#ffe44d;font-weight:700;word-break:break-all;line-height:1.5;}
+.cinp{width:100%;max-width:320px;background:rgba(0,0,0,0.5);border:2px solid #1e4060;border-radius:10px;padding:14px;color:#fff;font-size:20px;text-align:center;font-family:'Courier New',monospace;letter-spacing:4px;outline:none;text-transform:uppercase;margin-bottom:8px;}
+.cinp:focus{border-color:#ffe44d;}
+.cerr{font-size:12px;color:#ff6b81;min-height:18px;margin-bottom:8px;text-align:center;}
+
+/* KAZANMA */
+#s-win{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#08010f,#120820);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:hidden;}
+#hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.wring{font-size:90px;animation:ringpop 2s ease-in-out infinite;margin-bottom:14px;}
+.wmsg{font-size:28px;font-weight:900;color:#fff;text-align:center;line-height:1.3;margin-bottom:10px;text-shadow:0 0 30px #ff88aa;}
+.wsub{font-size:13px;color:#ffaac8;text-align:center;line-height:1.7;max-width:280px;margin-bottom:24px;}
+.wbtn{background:linear-gradient(135deg,#ff44aa,#ff88cc);color:#fff;border:none;border-radius:14px;padding:16px 44px;font-size:17px;font-weight:700;cursor:pointer;font-family:'Courier New',monospace;box-shadow:0 4px 20px #ff44aa55;}
+
+/* BÖLGE GEÇİŞ */
+#zone-flash{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,0.92);display:none;flex-direction:column;align-items:center;justify-content:center;}
+.zf-ico{font-size:64px;margin-bottom:10px;animation:bob 1.2s ease-in-out infinite;}
+.zf-nm{font-size:22px;font-weight:700;color:#ffe44d;margin-bottom:8px;letter-spacing:2px;}
+.zf-ds{font-size:13px;color:#7ab8d4;text-align:center;max-width:270px;line-height:1.6;}
+
+/* KAYBETME */
+#s-over{position:fixed;inset:0;z-index:100;background:#08080f;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+
+/* ANİMASYONLAR */
+@keyframes loadbar{0%{width:0%;}100%{width:100%;}}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+@keyframes popin{from{transform:scale(0.5);opacity:0;}to{transform:scale(1);opacity:1;}}
+@keyframes ringpop{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+@keyframes heartup{0%{transform:translateY(0) scale(0);opacity:1;}100%{transform:translateY(-100vh) scale(1);opacity:0;}}
+</style>
+</head>
+<body>
+
+<video id="vid" autoplay playsinline muted></video>
+
+<!-- YÜKLENIYOR -->
+<div id="s-loading" style="display:none;position:fixed;inset:0;z-index:200;background:#0a1628;flex-direction:column;align-items:center;justify-content:center;gap:16px;">
+  <div style="font-size:48px;animation:bob 1.5s ease-in-out infinite;">🗺️</div>
+  <div style="font-size:16px;font-weight:700;color:#ffe44d;">Hazırlanıyor...</div>
+  <div id="load-txt" style="font-size:13px;color:#7ab8d4;min-height:20px;">📷 Kamera açılıyor...</div>
+  <div style="width:200px;height:4px;background:#1e4060;border-radius:2px;overflow:hidden;">
+    <div style="height:100%;background:#ffe44d;border-radius:2px;animation:loadbar 8s linear forwards;"></div>
+  </div>
+</div>
+
+<!-- BAŞLANGIÇ -->
+<div id="s-start">
+  <div class="logo">🗺️</div>
+  <div class="ttl">HAZİNE AVI</div>
+  <div class="sub">CIPHER CHRONICLES</div>
+  <div class="card">
+    <b>📜 GÖREV</b>
+    <p>Kahin'in gizli mesajı şehre saklanmış. GPS ile kutularını bul, şifreyi çöz, sırrı keşfet!</p>
+  </div>
+  <button id="startBtn">⚔️ MACERAYA BAŞLA</button>
+</div>
+
+<!-- OYUN HUD -->
+<div id="ui">
+  <div id="dist-bar">
+    <div>
+      <div id="dist-txt">📦 ---</div>
+    </div>
+    <div style="text-align:right">
+      <div id="zone-txt">Bölge 1 / 5</div>
+      <div id="hp-txt">❤️ 100</div>
+    </div>
+  </div>
+</div>
+<div id="bot-bar">
+  <div id="letter-row"></div>
+  <div id="prog-txt">0 / 10 sembol toplandı</div>
+</div>
+
+<!-- AR KUTU -->
+<div id="ar-chest" onclick="tapChest()">
+  <div id="ar-chest-emoji">📦</div>
+  <div id="ar-chest-label">Dokun!</div>
+</div>
+
+<!-- SANDIK POPUP -->
+<div id="pop-chest">
+  <div class="pcard">
+    <div class="pcard-icon">✨</div>
+    <div class="pcard-ttl">Sandık Açıldı!</div>
+    <div class="pcard-letter" id="pc-letter">?</div>
+    <div class="pcard-hint" id="pc-hint"></div>
+    <div class="pcard-cnt" id="pc-cnt"></div>
+    <button class="pbtn" onclick="closeChest()">DEVAM ET ➜</button>
+  </div>
+</div>
+
+<!-- SAVAŞ -->
+<div id="pop-battle">
+  <div class="bcard">
+    <div id="b-emo">👺</div>
+    <div id="b-nm">Düşman</div>
+    <div class="bhpw"><div id="b-hp" style="width:100%"></div></div>
+    <div id="b-inf">HP: 40</div>
+    <div id="b-log">Savaş başlıyor!</div>
+    <div class="bbtns">
+      <button class="batk" onclick="attack()">⚔️ SALDIRI</button>
+      <button class="brun" onclick="runAway()">🏃 KAÇIN</button>
+    </div>
+  </div>
+</div>
+
+<!-- ŞİFRE -->
+<div id="s-cipher">
+  <div style="font-size:48px;margin-bottom:10px;">🔐</div>
+  <div style="font-size:20px;font-weight:700;color:#ffe44d;margin-bottom:6px;text-align:center;">Son Görev!</div>
+  <div style="font-size:12px;color:#7ab8d4;text-align:center;line-height:1.6;max-width:290px;margin-bottom:14px;">Tüm sembolleri topladın! Caesar şifresi (+3) ile kilitli mesajı çöz!</div>
+  <div class="cbox">
+    <div style="font-size:10px;color:#4a8fa8;letter-spacing:2px;margin-bottom:8px;">ŞİFRELİ MESAJ</div>
+    <div class="ccode" id="ci-code"></div>
+  </div>
+  <input class="cinp" id="ci-inp" type="text" placeholder="CEVABI YAZ..." maxlength="20"
+    oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"
+    onkeydown="if(event.key==='Enter')checkCipher()">
+  <div class="cerr" id="ci-err"></div>
+  <button style="width:100%;max-width:320px;padding:10px;background:transparent;color:#4a8fa8;border:1px solid #1e4060;border-radius:10px;font-size:13px;cursor:pointer;font-family:'Courier New',monospace;margin-bottom:10px;" onclick="cipherHint()">💡 İpucu Al</button>
+  <button style="width:100%;max-width:320px;padding:16px;background:linear-gradient(135deg,#ffe44d,#ffb300);color:#1a1000;border:none;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;font-family:'Courier New',monospace;" onclick="checkCipher()">ONAYLA ✓</button>
+</div>
+
+<!-- KAZANMA -->
+<div id="s-win">
+  <div id="hearts"></div>
+  <div class="wring">💍</div>
+  <div class="wmsg">Benimle<br>Evlenir misin?</div>
+  <div class="wsub">Tüm şehri gezdik, her sırrı çözdük. Şimdi sıra en büyük maceraya geldi — seninle bir ömür! 💕</div>
+  <button class="wbtn" onclick="location.reload()">💕 EVET! 💕</button>
+</div>
+
+<!-- KAYBETME -->
+<div id="s-over">
+  <div style="font-size:56px;margin-bottom:14px;">💀</div>
+  <div style="font-size:22px;font-weight:700;color:#ff4757;margin-bottom:8px;">Yenildin!</div>
+  <div style="font-size:13px;color:#7ab8d4;text-align:center;line-height:1.6;max-width:260px;margin-bottom:22px;">Canın bitti ama kahraman asla pes etmez!</div>
+  <button style="width:100%;max-width:280px;padding:16px;background:linear-gradient(135deg,#ffe44d,#ffb300);color:#1a1000;border:none;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;font-family:'Courier New',monospace;" onclick="resetGame()">🔄 TEKRAR DENE</button>
+</div>
+
+<!-- BÖLGE FLASH -->
+<div id="zone-flash">
+  <div class="zf-ico" id="zf-ico">🌲</div>
+  <div class="zf-nm" id="zf-nm">Bölge 1</div>
+  <div class="zf-ds" id="zf-ds"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// VERİ
+// ══════════════════════════════════════════
+const ZONES=[
+  {name:"Orman Bölgesi",   icon:"🌲", desc:"İlk bölge! 2 sandık seni bekliyor.",      enemy:{e:"👺",n:"Orman Ruhu", hp:40,max:40}},
+  {name:"Kayalık Geçit",   icon:"⛰️", desc:"Dağ Kurdu yolunu kesecek!",               enemy:{e:"🐺",n:"Dağ Kurdu",  hp:50,max:50}},
+  {name:"Lanet Bataklığı", icon:"🍄", desc:"Bataklıkta dikkatli ol!",                 enemy:{e:"🐊",n:"Canavar",    hp:60,max:60}},
+  {name:"Ejder Vadisi",    icon:"🔥", desc:"Dev ejderin yuvasına giriyorsun!",         enemy:{e:"🐉",n:"Dev Ejder",  hp:70,max:70}},
+  {name:"Kahin Kulesi",    icon:"🔮", desc:"Son bölge! Sır burada açığa çıkacak...",  enemy:{e:"👻",n:"Kule Bekçisi",hp:80,max:80}},
+];
+
+const ZONE_LETTERS=[["B","E"],["N","I"],["M","L"],["E","E"],["V","L"]];
+const TARGET="BENIMLEEVLEN";
+function enc(s){return s.split('').map(c=>{const n=c.charCodeAt(0);return n>=65&&n<=90?String.fromCharCode(((n-65+3)%26)+65):c;}).join('');}
+const CIPHER=enc(TARGET);
+
+// ══════════════════════════════════════════
+// DURUM
+// ══════════════════════════════════════════
+let G={
+  zone:0, chest:0, letters:[], hp:100,
+  lat:null, lon:null,
+  clat:null, clon:null,
+  chestDist:999, chestVisible:false,
+  chestOpen:false, enemyDead:false,
+  watchId:null,
+  BE:{hp:0,max:0}
+};
+
+// ══════════════════════════════════════════
+// YARDIMCI
+// ══════════════════════════════════════════
+function distM(a,b,c,d){
+  const R=6371000,dA=(c-a)*Math.PI/180,dB=(d-b)*Math.PI/180;
+  const x=Math.sin(dA/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dB/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function rndChest(lat,lon){
+  const m=280+Math.random()*120, ang=Math.random()*Math.PI*2, R=6371000;
+  const la=Math.asin(Math.sin(lat*Math.PI/180)*Math.cos(m/R)+Math.cos(lat*Math.PI/180)*Math.sin(m/R)*Math.cos(ang));
+  const lo=lon*Math.PI/180+Math.atan2(Math.sin(ang)*Math.sin(m/R)*Math.cos(lat*Math.PI/180),Math.cos(m/R)-Math.sin(lat*Math.PI/180)*Math.sin(la));
+  return{lat:la*180/Math.PI,lon:lo*180/Math.PI};
+}
+
+// AR kutusunu ekranda rastgele ama gerçekçi konuma yerleştir
+// Gerçek AR projeksiyon olmadan: ekranın alt 2/3'ünde sabit ama sürüklenebilir konum
+function placeChestOnScreen(){
+  const chest=document.getElementById('ar-chest');
+  // Ekranın ortası ± biraz kayık, alt yarıda "yerde duruyor" etkisi
+  const x=30+Math.random()*40; // %30-%70 yatay
+  const y=55+Math.random()*20; // %55-%75 dikey (alt yarı = zemin)
+  chest.style.left=x+'%';
+  chest.style.top=y+'%';
+  chest.style.display='flex';
+}
+
+// ══════════════════════════════════════════
+// BAŞLANGIÇ
+// ══════════════════════════════════════════
+document.getElementById('startBtn').addEventListener('click',function(){
+  startCameraAndGPS();
+});
+
+function startCameraAndGPS(){
+  document.getElementById('s-start').style.display='none';
+  document.getElementById('s-loading').style.display='flex';
+
+  // 1) Kamera aç
+  const vid = document.getElementById('vid');
+  const camP = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+    ? navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+        .then(s=>{ vid.srcObject=s; setLoad('📷 Kamera açıldı...'); })
+        .catch(()=>{ setLoad('⚠️ Kamera izni yok, devam...'); })
+    : Promise.resolve().then(()=>setLoad('⚠️ Kamera yok, devam...'));
+
+  // 2) Kamera bittikten sonra GPS
+  camP.then(()=>{
+    setLoad('📍 Konum alınıyor...');
+    if(!navigator.geolocation){
+      G.lat=40.7731; G.lon=30.3948;
+      return Promise.resolve();
+    }
+    return new Promise(res=>{
+      navigator.geolocation.getCurrentPosition(
+        pos=>{ G.lat=pos.coords.latitude; G.lon=pos.coords.longitude; res(); },
+        ()=>{ G.lat=40.7731+(Math.random()-.5)*.002; G.lon=30.3948+(Math.random()-.5)*.002; res(); },
+        {enableHighAccuracy:true,timeout:8000,maximumAge:0}
+      );
+    });
+  }).then(()=>{
+    setLoad('✅ Hazır!');
+    setTimeout(()=>{ document.getElementById('s-loading').style.display='none'; startGame(); },500);
+  });
+}
+
+function setLoad(t){ const e=document.getElementById('load-txt'); if(e) e.textContent=t; }
+
+// ══════════════════════════════════════════
+// OYUN BAŞLAT
+// ══════════════════════════════════════════
+function startGame(){
+  G.zone=0; G.chest=0; G.letters=[]; G.hp=100;
+  G.chestOpen=false; G.enemyDead=false;
+
+  document.getElementById('ui').style.display='block';
+  document.getElementById('bot-bar').style.display='block';
+
+  startGPS();
+  spawnChest();
+  updateHUD();
+  showZoneFlash(0);
+}
+
+function resetGame(){
+  document.getElementById('s-over').style.display='none';
+  startGame();
+}
+
+// ══════════════════════════════════════════
+// GPS İZLEME
+// ══════════════════════════════════════════
+function startGPS(){
+  if(G.watchId) navigator.geolocation.clearWatch(G.watchId);
+  if(!navigator.geolocation) return;
+  G.watchId=navigator.geolocation.watchPosition(pos=>{
+    G.lat=pos.coords.latitude;
+    G.lon=pos.coords.longitude;
+    tick();
+  },{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+}
+
+// ══════════════════════════════════════════
+// SANDIK OLUŞTUR
+// ══════════════════════════════════════════
+function spawnChest(){
+  if(!G.lat) return;
+  const p=rndChest(G.lat,G.lon);
+  G.clat=p.lat; G.clon=p.lon;
+  G.chestOpen=false;
+  G.chestVisible=false;
+  document.getElementById('ar-chest').style.display='none';
+  document.getElementById('ar-chest-emoji').textContent='📦';
+  tick();
+}
+
+// ══════════════════════════════════════════
+// ANA DÖNGÜ
+// ══════════════════════════════════════════
+function tick(){
+  if(!G.lat||!G.clat||G.chestOpen) return;
+
+  const d=Math.round(distM(G.lat,G.lon,G.clat,G.clon));
+  G.chestDist=d;
+
+  // Üstteki mesafe yazısı
+  let dtxt;
+  if(d<30)      dtxt='📦 BURADA!';
+  else if(d<60) dtxt='📦 '+d+'m — ÇOK YAKLAŞTIIIIN!';
+  else if(d<120)dtxt='📦 '+d+'m — Isınıyorsun...';
+  else          dtxt='📦 '+d+'m uzakta';
+  document.getElementById('dist-txt').textContent=dtxt;
+
+  // 60m'de AR kutu belirir
+  if(d<60 && !G.chestVisible){
+    G.chestVisible=true;
+    placeChestOnScreen();
+    document.getElementById('ar-chest-label').textContent='Dokun! ('+d+'m)';
+  } else if(d>=60 && G.chestVisible){
+    G.chestVisible=false;
+    document.getElementById('ar-chest').style.display='none';
+  }
+
+  if(G.chestVisible){
+    document.getElementById('ar-chest-label').textContent='Dokun! ('+d+'m)';
+  }
+}
+
+setInterval(()=>{ if(G.lat&&G.clat&&!G.chestOpen) tick(); },3000);
+
+// ══════════════════════════════════════════
+// SANDIK DOKUN
+// ══════════════════════════════════════════
+function tapChest(){
+  if(G.chestOpen) return;
+  // 2. sandık → önce savaş
+  if(G.chest===1 && !G.enemyDead){ showBattle(); return; }
+  openChest();
+}
+
+function openChest(){
+  G.chestOpen=true;
+  document.getElementById('ar-chest').style.display='none';
+
+  const letter=ZONE_LETTERS[G.zone][G.chest];
+  G.letters.push(letter);
+
+  // Harfi ekranda düşür
+  spawnFallingLetter(letter);
+
+  // Popup
+  setTimeout(()=>{
+    document.getElementById('pc-letter').textContent=letter;
+    const hs=["Kahin'in mesajından bir parça!","Harika keşif!","Mükemmel!","Sırlar seninle...","Yalnızca sen bulabilirdin!"];
+    document.getElementById('pc-hint').textContent=hs[Math.floor(Math.random()*hs.length)];
+    document.getElementById('pc-cnt').textContent=G.letters.length+' / 10 sembol toplandı';
+    document.getElementById('pop-chest').style.display='flex';
+    updateHUD();
+  },900);
+}
+
+function spawnFallingLetter(letter){
+  const el=document.createElement('div');
+  el.className='falling-letter';
+  el.textContent=letter;
+  el.style.left=(30+Math.random()*40)+'%';
+  el.style.top='30%';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),1500);
+}
+
+function closeChest(){
+  document.getElementById('pop-chest').style.display='none';
+  G.chestOpen=false;
+
+  if(G.chest===0){
+    G.chest=1;
+    G.enemyDead=false;
+    spawnChest();
+  } else {
+    if(G.letters.length>=10){ setTimeout(showCipher,600); return; }
+    G.zone++;
+    G.chest=0;
+    G.enemyDead=false;
+    if(G.zone>=ZONES.length){ setTimeout(showCipher,600); return; }
+    showZoneFlash(G.zone);
+    setTimeout(()=>{ spawnChest(); updateHUD(); },3000);
+  }
+}
+
+// ══════════════════════════════════════════
+// SAVAŞ
+// ══════════════════════════════════════════
+function showBattle(){
+  const z=ZONES[G.zone].enemy;
+  G.BE={hp:z.hp,max:z.max};
+  document.getElementById('b-emo').textContent=z.e;
+  document.getElementById('b-nm').textContent=z.n+' ile Savaş!';
+  document.getElementById('b-hp').style.width='100%';
+  document.getElementById('b-inf').textContent='HP: '+z.hp+' / '+z.max;
+  document.getElementById('b-log').textContent='⚔️ Savaş başlıyor!';
+  document.getElementById('pop-battle').style.display='flex';
+}
+
+function attack(){
+  const myD=10+Math.floor(Math.random()*15);
+  const enD=5+Math.floor(Math.random()*10);
+  G.BE.hp=Math.max(0,G.BE.hp-myD);
+  G.hp=Math.max(0,G.hp-enD);
+  document.getElementById('b-hp').style.width=(G.BE.hp/G.BE.max*100)+'%';
+  document.getElementById('b-inf').textContent='HP: '+G.BE.hp+' / '+G.BE.max;
+  document.getElementById('b-log').textContent='Sen '+myD+' hasar verdin! Düşman '+enD+' hasar verdi.';
+  updateHUD();
+  if(G.hp<=0){
+    document.getElementById('pop-battle').style.display='none';
+    document.getElementById('s-over').style.display='flex';
+    return;
+  }
+  if(G.BE.hp<=0){
+    document.getElementById('b-log').textContent='🎉 '+ZONES[G.zone].enemy.n+' yenildi!';
+    G.enemyDead=true;
+    setTimeout(()=>{
+      document.getElementById('pop-battle').style.display='none';
+      openChest();
+    },1200);
+  }
+}
+
+function runAway(){
+  G.hp=Math.max(1,G.hp-12);
+  document.getElementById('pop-battle').style.display='none';
+  updateHUD();
+}
+
+// ══════════════════════════════════════════
+// HUD
+// ══════════════════════════════════════════
+function updateHUD(){
+  document.getElementById('zone-txt').textContent='Bölge '+(G.zone+1)+' / 5: '+ZONES[G.zone].name;
+  document.getElementById('hp-txt').textContent='❤️ '+G.hp;
+  const row=document.getElementById('letter-row');
+  row.innerHTML='';
+  for(let i=0;i<10;i++){
+    const d=document.createElement('div');
+    d.className='ls'+(i<G.letters.length?' got':'');
+    d.textContent=i<G.letters.length?G.letters[i]:'?';
+    row.appendChild(d);
+  }
+  document.getElementById('prog-txt').textContent=G.letters.length+' / 10 sembol toplandı  •  ❤️ '+G.hp;
+}
+
+// ══════════════════════════════════════════
+// BÖLGE FLASH
+// ══════════════════════════════════════════
+function showZoneFlash(i){
+  const z=ZONES[i];
+  document.getElementById('zf-ico').textContent=z.icon;
+  document.getElementById('zf-nm').textContent='Bölge '+(i+1)+': '+z.name;
+  document.getElementById('zf-ds').textContent=z.desc;
+  document.getElementById('zone-flash').style.display='flex';
+  setTimeout(()=>document.getElementById('zone-flash').style.display='none',2800);
+}
+
+// ══════════════════════════════════════════
+// ŞİFRE
+// ══════════════════════════════════════════
+function showCipher(){
+  document.getElementById('ci-code').textContent=CIPHER;
+  document.getElementById('ci-inp').value='';
+  document.getElementById('ci-err').textContent='';
+  document.getElementById('s-cipher').style.display='flex';
+  setTimeout(()=>document.getElementById('ci-inp').focus(),400);
+}
+
+function checkCipher(){
+  const ans=document.getElementById('ci-inp').value.toUpperCase().replace(/\s/g,'');
+  if(ans===TARGET){ showWin(); return; }
+  const e=document.getElementById('ci-err');
+  e.style.color='#ff6b81';
+  e.textContent='Yanlış! Her harf 3 adım geri (D→A, H→E...)';
+  setTimeout(()=>e.textContent='',3000);
+}
+
+function cipherHint(){
+  const e=document.getElementById('ci-err');
+  e.style.color='#ffe44d';
+  e.textContent='İpucu: Her harfi 3 geri say. E→B, H→E...';
+  setTimeout(()=>{e.textContent='';e.style.color='#ff6b81';},4000);
+}
+
+// ══════════════════════════════════════════
+// KAZANMA
+// ══════════════════════════════════════════
+function showWin(){
+  document.getElementById('s-cipher').style.display='none';
+  document.getElementById('s-win').style.display='flex';
+  const c=document.getElementById('hearts');
+  c.innerHTML='';
+  const em=['💕','💖','💗','💝','✨','🌸','💞','🌹'];
+  function h(){
+    const d=document.createElement('div');
+    d.textContent=em[Math.floor(Math.random()*em.length)];
+    d.style.cssText='position:absolute;font-size:'+(16+Math.random()*18)+'px;left:'+(Math.random()*95)+'%;bottom:-20px;animation:heartup '+(2.5+Math.random()*2)+'s ease-out forwards;pointer-events:none;';
+    c.appendChild(d);
+    setTimeout(()=>d.remove(),5000);
+  }
+  for(let i=0;i<16;i++) setTimeout(h,i*160);
+  setInterval(h,300);
+}
+</script>
+</body>
+</html>
